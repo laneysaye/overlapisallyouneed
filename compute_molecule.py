@@ -104,6 +104,94 @@ class MoleculeResult:
         return out
 
 
+@dataclass
+class HartreeFockResult:
+    """HF determinant represented by mf.mo_coeff and mf.mo_occ, plus diagnostics.
+
+    No exponentially sized state vector is constructed. dm_converged is the
+    final density matrix, including the last iterate if RHF did not converge.
+    """
+
+    rhf_energy: float
+    rhf_converged: bool
+    rhf_initially_stable: bool
+    rhf_stable: bool
+    dm_converged: np.ndarray
+    cpu_info: str
+    n_threads: int
+    mol: Any = field(repr=False)
+    mf: Any = field(repr=False)
+
+
+def prepare_hartree_fock(
+    geometry: list[tuple[str, tuple[float, float, float]]],
+    basis: str = "sto-3g",
+    charge: int = 0,
+    spin: int = 0,
+    dm0: Optional[np.ndarray] = None,
+    n_threads: Optional[int] = None,
+    verbose: int = 0,
+) -> HartreeFockResult:
+    """Build a molecule and run RHF with internal stability checks.
+
+    Coordinates are in Angstrom. The returned PySCF objects contain the
+    orbitals and occupations for reuse in classical or QPE calculations.
+    n_threads, when supplied, changes PySCF's global thread count.
+    Callers must check rhf_converged and rhf_stable before using the result.
+    """
+    # --- Thread pinning -------------------------------------------------
+    if n_threads is not None:
+        lib.num_threads(n_threads)
+    cpu_info, actual_threads = _get_hardware_info()
+
+    # --- Build molecule -------------------------------------------------
+    # symmetry=False is required: with symmetry on, PySCF's FCI uses
+    # symmetry-adapted CI strings with a different index ordering, which
+    # would break the fcivec[0,0] == HF coefficient identity.
+    mol = gto.M(
+        atom=geometry,
+        basis=basis,
+        charge=charge,
+        spin=spin,
+        unit="Angstrom",
+        verbose=verbose,
+        symmetry=False,
+    )
+
+    # --- RHF ------------------------------------------------------------
+    mf = scf.RHF(mol)
+    mf.kernel(dm0)
+
+    rhf_initially_stable = False
+    rhf_stable = False
+    if mf.converged:
+        # --- RHF stability analysis (up to 3 re-optimizations) -------------
+        mo_new, _, stable_int, _ = mf.stability(return_status=True)
+        rhf_initially_stable = bool(stable_int)
+        for _ in range(3):
+            if stable_int:
+                break
+            dm = mf.make_rdm1(mo_new, mf.mo_occ)
+            mf.kernel(dm)
+            if not mf.converged:
+                stable_int = False
+                break
+            mo_new, _, stable_int, _ = mf.stability(return_status=True)
+        rhf_stable = bool(stable_int)
+
+    return HartreeFockResult(
+        rhf_energy=float(mf.e_tot),
+        rhf_converged=bool(mf.converged),
+        rhf_initially_stable=rhf_initially_stable,
+        rhf_stable=rhf_stable,
+        dm_converged=mf.make_rdm1(),
+        cpu_info=cpu_info,
+        n_threads=actual_threads,
+        mol=mol,
+        mf=mf,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Main function
 # ---------------------------------------------------------------------------
@@ -211,43 +299,29 @@ def compute_molecule(
     verbose
         PySCF verbosity (0 = silent).
     """
-    # --- Thread pinning -------------------------------------------------
-    if n_threads is not None:
-        lib.num_threads(n_threads)
-    cpu_info, actual_threads = _get_hardware_info()
-
-    # --- Build molecule -------------------------------------------------
-    # symmetry=False is required: with symmetry on, PySCF's FCI uses
-    # symmetry-adapted CI strings with a different index ordering, which
-    # would break the fcivec[0,0] == HF coefficient identity.
-    mol = gto.M(
-        atom=geometry,
-        basis=basis,
-        charge=charge,
-        spin=spin,
-        unit="Angstrom",
-        verbose=verbose,
-        symmetry=False,
+    hf = prepare_hartree_fock(
+        geometry, basis=basis, charge=charge, spin=spin, dm0=dm0,
+        n_threads=n_threads, verbose=verbose,
     )
-
-    # --- RHF ------------------------------------------------------------
-    mf = scf.RHF(mol)
-    mf.kernel(dm0)
+    mol, mf = hf.mol, hf.mf
+    cpu_info, actual_threads = hf.cpu_info, hf.n_threads
+    rhf_initially_stable = hf.rhf_initially_stable
+    rhf_stable = hf.rhf_stable
+    dm_converged = hf.dm_converged
 
     if not mf.converged:
         print(
-            f"[compute_molecule] Warning: RHF did not converge after stability "
-            f"re-optimization for '{label}'. FCI/CCSD results may be unreliable."
+            f"[compute_molecule] Warning: RHF did not converge for '{label}'. "
+            "Skipping FCI and CCSD(T)."
         )
-        
-        dm_conv = mf.make_rdm1()
+        # Return early; downstream callers should handle this gracefully.
         return MoleculeResult(
             label=label,
             rhf_energy=float(mf.e_tot),
             rhf_converged=False,
-            rhf_initially_stable=False,
-            rhf_stable=False,
-            dm_converged=dm_conv,
+            rhf_initially_stable=rhf_initially_stable,
+            rhf_stable=rhf_stable,
+            dm_converged=dm_converged,
             fci_skipped=True,
             fci_det_count=None,
             fci_mem_estimate_gb=None,
@@ -266,19 +340,6 @@ def compute_molecule(
             mol=mol,
             mf=mf,
         )
-
-    # --- RHF stability analysis (up to 3 re-optimizations) -------------
-    mo_new, _, stable_int, _ = mf.stability(return_status=True)
-    rhf_initially_stable = bool(stable_int)
-    for _ in range(3):
-        if stable_int:
-            break
-        dm = mf.make_rdm1(mo_new, mf.mo_occ)
-        mf.kernel(dm)
-        mo_new, _, stable_int, _ = mf.stability(return_status=True)
-    rhf_stable = bool(stable_int)
-
-    dm_converged = mf.make_rdm1()
 
     # --- FCI memory estimate --------------------------------------------
     n_orb = mol.nao_nr()
