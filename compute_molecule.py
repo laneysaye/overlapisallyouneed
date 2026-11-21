@@ -158,6 +158,58 @@ def compute_molecule(
         Pin PySCF to this many threads. None = use the PySCF default.
     verbose
         PySCF verbosity (0 = silent).
+
+    Notes
+    -----
+    Step-by-step flow:
+
+    START: you give it a molecule (atoms + positions)
+
+    STEP 1 — GET READY
+        Decide how many CPU cores to use, and write down what computer this is.
+        Turn the list of atoms into a molecule object the chemistry software understands.
+
+    STEP 2 — MAKE THE ROUGH FIRST GUESS (Hartree-Fock)
+        Solve for the approximate electron arrangement.
+        If you gave it a starting point from a previous run, begin there.
+        - Did it fail to settle on an answer?
+            YES → stop here; return a results card saying "this failed" with every
+                  later result left blank.
+        - It settled → keep going.
+
+    STEP 3 — DOUBLE-CHECK THE ROUGH GUESS
+        Ask: "Is this truly the lowest-energy rough guess, or did we get stuck on a
+        false answer?" Write down whether the first check passed. If it didn't, nudge
+        the solution and re-solve (up to 3 tries). Write down whether the final version
+        passes. Save the final answer so the next calculation can start from it.
+
+    STEP 4 — CHECK IF THE EXACT CALCULATION WILL FIT IN MEMORY
+        Count how many electron arrangements the exact method must consider. Estimate
+        how much memory that will need (with a generous safety margin).
+        - Too much memory? → print a warning, skip Step 5, leave exact results blank.
+        - It fits → keep going.
+
+    STEP 5 — COMPUTE THE EXACT ANSWER (FCI)
+        Tell the solver to look only for states where electrons are properly paired.
+        Solve for the exact energy, timing how long it takes. (Repeat several times if
+        asked and keep the median time.) Record:
+          • the exact energy
+          • how long it took
+          • whether the electrons really came out paired
+          • a sanity check that the answer's probabilities add up to 1
+          • gamma^2: how much the exact answer resembles the rough guess
+
+    STEP 6 — TRY THE CLASSICAL SHORTCUT (CCSD)
+        Starting from the rough guess, iteratively improve it. If it crashes or never
+        settles down, write "did not converge" instead of crashing.
+
+    STEP 7 — ADD THE FINAL CORRECTION (the "(T)" in CCSD(T))
+        Only if Step 6 worked: add a small extra correction to get the CCSD(T) energy.
+        If Step 6 failed, leave this blank.
+
+    STEP 8 — HAND BACK THE RESULTS CARD
+        All the energies, timings, gamma^2, and pass/fail flags, plus the raw molecule
+        and Hartree-Fock objects for the QPE teammate.
     """
     # --- Thread pinning -------------------------------------------------
     if n_threads is not None:
