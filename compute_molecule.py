@@ -5,6 +5,8 @@ Single shared function for running RHF + FCI + CCSD(T) on a molecule and returni
 all results needed for QPE-vs-classical cost comparisons.
 """
 
+from __future__ import annotations  # allows list[...]/tuple[...] hints on Python 3.8
+
 import platform
 import statistics
 import time
@@ -13,7 +15,7 @@ from math import comb
 from typing import Any, Optional
 
 import numpy as np
-from pyscf import cc, fci as fcimod, gto, lib, scf
+from pyscf import ao2mo, cc, fci as fcimod, gto, lib, scf
 
 
 # ---------------------------------------------------------------------------
@@ -81,6 +83,13 @@ class MoleculeResult:
     cpu_info: str
     n_threads: int
 
+    # Orbital space / Hamiltonian for QPE resource estimation.
+    # eri_mo is the full (n_orb,)*4 two-electron tensor in chemist notation
+    # (pq|rs), built from the *final* (post-stability) mf.mo_coeff, i.e. the
+    # same orbitals FCI and CCSD used. None when RHF did not converge.
+    n_orb: int
+    eri_mo: Optional[np.ndarray] = field(repr=False)
+
     # PySCF objects — present for downstream QPE resource estimation;
     # excluded from to_dict() so the result stays serializable.
     mol: Any = field(repr=False)
@@ -89,9 +98,9 @@ class MoleculeResult:
     def to_dict(self) -> dict:
         """
         Return a JSON-serializable dict of all scalar fields.
-        Excludes mol, mf, and dm_converged (not JSON-serializable).
+        Excludes mol, mf, dm_converged, and eri_mo (not JSON-serializable).
         """
-        skip = {"mol", "mf", "dm_converged"}
+        skip = {"mol", "mf", "dm_converged", "eri_mo"}
         out = {}
         for f in self.__dataclass_fields__:
             if f in skip:
@@ -337,12 +346,19 @@ def compute_molecule(
             ccsd_t_valid=False,
             cpu_info=cpu_info,
             n_threads=actual_threads,
+            n_orb=mf.mo_coeff.shape[1],
+            eri_mo=None,
             mol=mol,
             mf=mf,
         )
 
+    # --- MO-basis two-electron integrals (for QPE double factorization) --
+    # mf already holds the final post-stability orbitals (prepare_hartree_fock),
+    # so these match what FCI and CCSD use below.
+    n_orb = mf.mo_coeff.shape[1]
+    eri_mo = ao2mo.restore(1, ao2mo.kernel(mol, mf.mo_coeff), n_orb)
+
     # --- FCI memory estimate --------------------------------------------
-    n_orb = mol.nao_nr()
     n_alpha, n_beta = mol.nelec
     n_det, mem_gb = _estimate_fci_memory(
         n_orb, n_alpha, n_beta, fci_mem_safety_factor
@@ -437,6 +453,8 @@ def compute_molecule(
         ccsd_t_valid=ccsd_t_valid,
         cpu_info=cpu_info,
         n_threads=actual_threads,
+        n_orb=n_orb,
+        eri_mo=eri_mo,
         mol=mol,
         mf=mf,
     )

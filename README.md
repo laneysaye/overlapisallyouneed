@@ -21,6 +21,7 @@ overlapisallyouneed/
 │
 ├── plot_n2_overlap.py               Plot 1 — γ² vs. N₂ bond length
 ├── plot_hydrogen_chain_overlap.py   Plot 2 — γ² vs. H-chain atom count
+├── QPE_cost.py                      QPE resource estimate (Toffolis, qubits, runtime)
 │
 ├── data/                            Generated outputs (CSVs + PNGs)
 │   ├── n2_overlap.csv / .png / _log.png
@@ -51,7 +52,9 @@ Runs the full RHF → FCI → CCSD(T) pipeline for any molecule and returns a
 | `fci_time_median` | Median wall-clock time for the FCI kernel |
 | `ccsd_energy` | CCSD total energy (Ha) |
 | `ccsd_t_energy` | CCSD(T) total energy (Ha) |
-| `mol`, `mf` | PySCF objects for the QPE teammate's resource estimation |
+| `n_orb` | Number of spatial MOs used by FCI / CCSD / QPE |
+| `eri_mo` | Full MO-basis two-electron integrals (pq\|rs), from the final post-stability orbitals (not in `to_dict()`) |
+| `mol`, `mf` | PySCF objects used by `QPE_cost.py` for resource estimation |
 
 ### Basic usage
 
@@ -67,8 +70,9 @@ print(result.fci_energy)    # exact ground-state energy
 print(result.gamma_sq)      # HF–FCI overlap squared
 print(result.ccsd_t_energy) # CCSD(T) energy
 
-# Pass to the QPE teammate
-mol, mf = result.mol, result.mf
+# QPE resource estimate on the same orbitals / overlap
+from QPE_cost import qpe_cost
+print(qpe_cost(result)["expected_toffolis"])
 ```
 
 ### Bond-scan seeding
@@ -132,6 +136,40 @@ python plot_hydrogen_chain_overlap.py --output-dir data/
 Outputs: `hydrogen_chain_overlap.csv`, `hydrogen_chain_overlap.png`,
 `hydrogen_chain_overlap_log.png`, `hydrogen_chain_fit.csv`
 
+### `QPE_cost.py` — QPE resource estimate
+
+Takes a `MoleculeResult` and estimates the cost of QPE with double-factorized
+qubitization (von Burg et al. 2021) plus a surface-code physical estimate
+(Gidney–Fowler AutoCCZ factories), both via `openfermion.resource_estimates`.
+Everything classical — orbitals, `eri_mo`, γ², FCI/CCSD(T) energies and timings —
+comes from the same `compute_molecule` run, so the QPE and classical numbers are
+directly comparable.
+
+```bash
+python QPE_cost.py   # N₂ scan at 1.10 / 1.6 / 2.2 Å → qpe_cost_results.json
+```
+
+```python
+from compute_molecule import compute_molecule
+from QPE_cost import qpe_cost
+
+out = qpe_cost(compute_molecule(geometry, label="N2_eq"),
+               thresh=1e-4,      # DF eigenvalue cutoff
+               error_rate=1e-3,  # physical error rate
+               cycle_us=1.0,     # surface-code cycle time (µs)
+               dE=0.0016)        # target precision (Ha)
+```
+
+Key outputs: `lam` (DF 1-norm λ), `toffoli_per_QPE`, `logical_qubits`,
+`physical_qubits`, `seconds_per_QPE`, and the overlap-adjusted
+`expected_toffolis` / `seconds_expected` (= per-QPE cost / γ²). The overlap-adjusted
+fields are `None` when FCI was skipped or `fci_spin_ok` is false.
+
+> **Caveat:** at stretched N₂ (≈2.2 Å) the stability analysis finds a lower-energy
+> RHF solution whose overlap with the FCI ground state is tiny (γ² ≈ 4×10⁻⁴ vs.
+> ≈0.15 for the default RHF). Lower RHF energy does not imply a better QPE initial
+> state; keep this in mind when interpreting stretched-geometry costs.
+
 ---
 
 ## Tests
@@ -143,6 +181,9 @@ pytest test_compute_molecule.py -v -m "not slow"
 # Full suite (~5 s)
 pytest test_compute_molecule.py -v
 ```
+
+Name the test file explicitly: a bare `pytest` also collects `scratch/test_script.py`,
+which is a script rather than a test and fails during collection.
 
 The test suite checks: HF-determinant indexing (via energy expectation value), CCSD
 exactness for two-electron systems, γ² bounds, FCI normalization, the variational
@@ -157,3 +198,5 @@ principle, memory-skip behaviour, dm0 seeding, and stability flag presence.
 - SciPy
 - Matplotlib
 - pytest
+- OpenFermion + JAX (only for `QPE_cost.py`; `openfermion.resource_estimates.df`
+  silently exposes nothing if JAX is missing): `pip install openfermion jax`
