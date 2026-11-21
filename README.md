@@ -1,1 +1,4 @@
 # overlapisallyouneed
+
+Dependencies:
+- PySCF
