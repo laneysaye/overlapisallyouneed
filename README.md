@@ -21,16 +21,13 @@ overlapisallyouneed/
 │
 ├── plot_n2_overlap.py               Plot 1 — γ² vs. N₂ bond length
 ├── plot_hydrogen_chain_overlap.py   Plot 2 — γ² vs. H-chain atom count
+├── plot_style.py                    Shared matplotlib style for report figures
 ├── QPE_cost.py                      QPE resource estimate (Toffolis, qubits, runtime)
 │
 ├── data/                            Generated outputs (CSVs + PNGs)
 │   ├── n2_overlap.csv / .png / _log.png
-│   ├── hydrogen_chain_overlap.csv / .png / _log.png
+│   ├── hydrogen_chain_overlap.csv / .png   (single combined linear+log figure)
 │   └── hydrogen_chain_fit.csv       Log-linear fit slopes per spacing
-│
-└── scratch/                         Early exploration scripts
-    ├── h2.py                        Minimal RHF example for H₂
-    └── test_script.py               N₂ CCSD / CCSD(T) / CCSDT scratch run
 ```
 
 ---
@@ -108,6 +105,7 @@ Both scripts write their outputs to `data/` by default (pass `--output-dir` to c
 
 Scans N₂ from 0.8 Å to 3.0 Å and plots how the HF–FCI overlap changes as the bond
 stretches toward dissociation. RHF is seeded from the previous point at each step.
+Figures use the shared style from `plot_style.py` (see Figure styling below).
 
 ```bash
 python plot_n2_overlap.py --output-dir data/
@@ -133,8 +131,22 @@ python plot_hydrogen_chain_overlap.py --output-dir data/
 #   --fit-min-atoms INT       smallest n included in log-linear fit (default 6)
 ```
 
-Outputs: `hydrogen_chain_overlap.csv`, `hydrogen_chain_overlap.png`,
-`hydrogen_chain_overlap_log.png`, `hydrogen_chain_fit.csv`
+Outputs: `hydrogen_chain_overlap.csv`, `hydrogen_chain_overlap.png`
+(a single combined figure with linear and logarithmic panels),
+`hydrogen_chain_fit.csv`
+
+The figure shows γ² vs. chain length with linear scale (left panel) and log
+scale with exponential fits over n ≥ `--fit-min-atoms` (right panel); each
+spacing gets a distinct color and marker.
+
+### Figure styling
+
+Both plotting scripts import `plot_style.apply_report_style()`, which sets
+shared rcParams: 10 pt base font, frameless legends, inward ticks, major-only
+gridlines, and 300 dpi output. Figures are sized for a one-column report
+(6.5 in wide single-panel, 10 in wide for the two-panel H-chain figure).
+In-figure titles are intentionally omitted — descriptive text belongs in the
+report captions.
 
 ### `QPE_cost.py` — QPE resource estimate
 
@@ -183,7 +195,8 @@ pytest test_compute_molecule.py -v
 ```
 
 Name the test file explicitly: a bare `pytest` also collects `scratch/test_script.py`,
-which is a script rather than a test and fails during collection.
+which is a script rather than a test and fails during collection. (`scratch/` is
+local-only and not tracked in the repository.)
 
 The test suite checks: HF-determinant indexing (via energy expectation value), CCSD
 exactness for two-electron systems, γ² bounds, FCI normalization, the variational
