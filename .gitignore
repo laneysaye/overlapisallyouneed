@@ -18,3 +18,9 @@ env/
 
 # macOS
 .DS_Store
+
+# Local-only helper scripts (not part of the reproducible pipeline)
+regenerate_figures.py
+
+# Scratch work
+scratch/
