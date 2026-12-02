@@ -86,13 +86,12 @@ def scan_n2(bond_lengths, csv_path):
 
 
 def plot_overlap(rows, image_path, log_scale=False):
-    """Save a standalone report-styled figure without requiring a GUI window."""
+    # Save a standalone figure without requiring a GUI window.
+    import matplotlib
+    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from plot_style import apply_report_style
-    apply_report_style()
-
-    fig, ax = plt.subplots(figsize=(6.5, 4), layout="constrained")
+    fig, ax = plt.subplots(figsize=(7, 4.5), layout="constrained")
     overlap = np.array([r["gamma_sq"] for r in rows], dtype=float)
     if log_scale:
         # Zero cannot be represented on a log axis; leave gaps, not a fake floor.
@@ -104,16 +103,18 @@ def plot_overlap(rows, image_path, log_scale=False):
             raise ValueError("Log plot requires at least one positive finite overlap")
         ax.set_yscale("log")
     ax.plot([r["bond_length_angstrom"] for r in rows],
-            overlap, "o-", color="#1f77b4")
+            overlap, "o-", color="#2459a6", markersize=3)
     ax.axvline(1.098, color="gray", linestyle="--", linewidth=1,
                label="Equilibrium reference (1.098 Å)")
     ax.set(xlabel=r"N$_2$ bond length (Å)",
-           ylabel=r"$\gamma^2 = |\langle \mathrm{RHF} | \mathrm{FCI}\rangle|^2$")
+           ylabel=r"$\gamma^2 = |\langle \mathrm{RHF} | \mathrm{FCI}\rangle|^2$",
+           title=r"Hartree–Fock ground-state overlap for N$_2$ (STO-3G)"
+                 + (" — logarithmic scale" if log_scale else ""))
     if not log_scale:
         ax.set_ylim(0, 1.02)
-    ax.grid(which="major", alpha=0.25)
-    ax.legend(loc="lower left" if log_scale else "best")
-    fig.savefig(image_path)
+    ax.grid(alpha=0.25, which="both")
+    ax.legend()
+    fig.savefig(image_path, dpi=200)
     plt.close(fig)
 
 
