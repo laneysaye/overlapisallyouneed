@@ -18,3 +18,13 @@ env/
 
 # macOS
 .DS_Store
+
+# Generated outputs (CSVs and PNGs produced by plotting scripts)
+*.csv
+*.png
+
+# Local-only helper scripts (not part of the reproducible pipeline)
+regenerate_figures.py
+
+# Scratch work
+scratch/

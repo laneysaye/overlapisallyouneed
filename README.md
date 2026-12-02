@@ -19,18 +19,21 @@ overlapisallyouneed/
 ├── test_compute_molecule.py         pytest test suite (20 tests)
 ├── conftest.py                      Registers the pytest `slow` marker
 │
-├── plot_n2_overlap.py               Plot 1 — γ² vs. N₂ bond length
-├── plot_hydrogen_chain_overlap.py   Plot 2 — γ² vs. H-chain atom count
-├── QPE_cost.py                      QPE resource estimate (Toffolis, qubits, runtime)
+├── plot_n2_overlap.py                   Plot 1 — γ² vs. N₂ bond length
+├── plot_hydrogen_chain_overlap.py       Plot 2 — γ² vs. H-chain atom count
+├── plot_hydrogen_chain_qpe_cost.py      Plot 3 — FCI vs. projected QPE runtime for H chains
+├── QPE_cost.py                          QPE resource estimate (Toffolis, qubits, runtime)
 │
-├── data/                            Generated outputs (CSVs + PNGs)
+├── data/                                Generated outputs (CSVs + PNGs)
 │   ├── n2_overlap.csv / .png / _log.png
 │   ├── hydrogen_chain_overlap.csv / .png / _log.png
-│   └── hydrogen_chain_fit.csv       Log-linear fit slopes per spacing
+│   ├── hydrogen_chain_fit.csv           Log-linear fit slopes per spacing
+│   ├── hydrogen_chain_qpe_cost.csv      Per-chain QPE + FCI cost numbers
+│   └── hydrogen_chain_qpe_cost.png / _fit.png / _fit_log.png
 │
-└── scratch/                         Early exploration scripts
-    ├── h2.py                        Minimal RHF example for H₂
-    └── test_script.py               N₂ CCSD / CCSD(T) / CCSDT scratch run
+└── scratch/                             Early exploration scripts (local-only, not tracked)
+    ├── h2.py                            Minimal RHF example for H₂
+    └── test_script.py                   N₂ CCSD / CCSD(T) / CCSDT scratch run
 ```
 
 ---
@@ -55,6 +58,13 @@ Runs the full RHF → FCI → CCSD(T) pipeline for any molecule and returns a
 | `n_orb` | Number of spatial MOs used by FCI / CCSD / QPE |
 | `eri_mo` | Full MO-basis two-electron integrals (pq\|rs), from the final post-stability orbitals (not in `to_dict()`) |
 | `mol`, `mf` | PySCF objects used by `QPE_cost.py` for resource estimation |
+
+> **Stability analysis:** `compute_molecule` runs PySCF's internal RHF stability
+> check and re-optimizes up to three times if the solution is unstable. For
+> edge cases where PySCF's Davidson solver raises `LinearDependencyError` (e.g.
+> stretched H₂/STO-3G, where the only occ→vir rotation is symmetry-forbidden),
+> the code falls back to a dense diagonalization of the orbital Hessian using the
+> same threshold (−10⁻⁵) and rotation as PySCF internally.
 
 ### Basic usage
 
@@ -135,6 +145,40 @@ python plot_hydrogen_chain_overlap.py --output-dir data/
 
 Outputs: `hydrogen_chain_overlap.csv`, `hydrogen_chain_overlap.png`,
 `hydrogen_chain_overlap_log.png`, `hydrogen_chain_fit.csv`
+
+### `plot_hydrogen_chain_qpe_cost.py` — FCI vs. QPE runtime
+
+For each chain H₂, H₄, … H₁₂, runs the full `compute_molecule` pipeline (RHF →
+FCI → CCSD(T)), times the FCI kernel on this machine, and projects the
+fault-tolerant QPE runtime from the same orbitals and γ². The key comparison is
+FCI wall time against the **expected** QPE time, t_run / γ² — which accounts for
+the ≈ 1/γ² repetitions needed for successful state preparation.
+
+Fits are computed for all three quantities:
+- FCI time: A · exp(b n)
+- QPE single-run time: c · n^k
+- γ²: g₀ · exp(−α n) (orthogonality catastrophe)
+
+The crossover where expected QPE time overtakes FCI is marked on the fit plots.
+
+```bash
+python plot_hydrogen_chain_qpe_cost.py --output-dir data/
+# Options:
+#   --max-atoms INT         largest chain (even, default 12)
+#   --spacing FLOAT         interatomic spacing in Å (default 0.74)
+#   --memory-limit-gb FLOAT skip FCI above this memory threshold (default 4.0)
+#   --fci-repeats INT       FCI kernel repeats; median time reported (default 3)
+#   --from-csv PATH         skip the scan and replot from an existing CSV
+```
+
+Outputs: `hydrogen_chain_qpe_cost.csv`, `hydrogen_chain_qpe_cost.png` (raw
+costs), `hydrogen_chain_qpe_cost_fit.png` and `_fit_log.png` (fitted curves and
+crossover, linear and log y-axis).
+
+> **Note:** FCI time is measured on the machine that ran the script; QPE runtime
+> is a projected surface-code estimate (1 µs code cycle, p = 10⁻³ physical error
+> rate, ΔE = 1.6 mHa). The two are not directly comparable in absolute terms, but
+> the crossover point and exponential scaling are the quantities of interest.
 
 ### `QPE_cost.py` — QPE resource estimate
 
