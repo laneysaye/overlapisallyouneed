@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 import numpy as np
 from pyscf import ao2mo, cc, fci as fcimod, gto, lib, scf
+from pyscf.soscf import newton_ah
 
 
 # ---------------------------------------------------------------------------
@@ -27,6 +28,34 @@ def _get_hardware_info() -> tuple[str, int]:
     Return (processor description, current pyscf thread count).
     """
     return platform.processor(), lib.num_threads()
+
+
+def _rhf_internal_stability(mf) -> tuple[np.ndarray, bool]:
+    """
+    Return (mo_coeff, stable) from RHF internal stability analysis.
+
+    Wraps mf.stability(). PySCF seeds its Davidson solver only from orbital
+    rotations whose gradient is nonzero, so when *every* occ-vir gradient is
+    exactly 0.0 (e.g. stretched H2/STO-3G, where the single sigma_g -> sigma_u
+    rotation is symmetry-forbidden) it raises LinearDependencyError. In that
+    case we diagonalize the (tiny) orbital Hessian densely instead, using the
+    same stability threshold (-1e-5) and MO rotation as PySCF.
+    """
+    try:
+        mo_new, _, stable, _ = mf.stability(return_status=True)
+        return mo_new, bool(stable)
+    except lib.exceptions.LinearDependencyError:
+        pass
+
+    _, hop, _ = newton_ah.gen_g_hop_rhf(mf, mf.mo_coeff, mf.mo_occ)
+    n_rot = int(np.count_nonzero(mf.mo_occ > 0) * np.count_nonzero(mf.mo_occ == 0))
+    # Same Hessian PySCF uses: hop(x).real * 2, symmetrized against round-off.
+    hess = np.column_stack([hop(e).real * 2 for e in np.eye(n_rot)])
+    w, v = np.linalg.eigh(0.5 * (hess + hess.T))
+    if w[0] >= -1e-5:
+        return mf.mo_coeff, True
+    u = newton_ah.expmat(scf.hf.unpack_uniq_var(v[:, 0], mf.mo_occ))
+    return mf.mo_coeff @ u, False
 
 
 def _estimate_fci_memory(
@@ -175,7 +204,7 @@ def prepare_hartree_fock(
     rhf_stable = False
     if mf.converged:
         # --- RHF stability analysis (up to 3 re-optimizations) -------------
-        mo_new, _, stable_int, _ = mf.stability(return_status=True)
+        mo_new, stable_int = _rhf_internal_stability(mf)
         rhf_initially_stable = bool(stable_int)
         for _ in range(3):
             if stable_int:
@@ -185,7 +214,7 @@ def prepare_hartree_fock(
             if not mf.converged:
                 stable_int = False
                 break
-            mo_new, _, stable_int, _ = mf.stability(return_status=True)
+            mo_new, stable_int = _rhf_internal_stability(mf)
         rhf_stable = bool(stable_int)
 
     return HartreeFockResult(

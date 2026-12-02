@@ -198,5 +198,8 @@ principle, memory-skip behaviour, dm0 seeding, and stability flag presence.
 - SciPy
 - Matplotlib
 - pytest
-- OpenFermion + JAX (only for `QPE_cost.py`; `openfermion.resource_estimates.df`
-  silently exposes nothing if JAX is missing): `pip install openfermion jax`
+- OpenFermion (only for `QPE_cost.py` / `plot_hydrogen_chain_qpe_cost.py`):
+  `pip install openfermion`. JAX is *not* needed — `QPE_cost.py` imports the
+  pure-numpy DF modules directly. On Python 3.8 the newest available OpenFermion is
+  1.6.1, whose logical-qubit count is a few qubits lower than 1.8+ (an ancilla
+  bookkeeping bug fixed upstream); Toffoli counts and runtimes are identical.

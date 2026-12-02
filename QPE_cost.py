@@ -9,21 +9,60 @@ Logical cost : double-factorized qubitization (von Burg et al. 2021) via
 Physical cost: surface code + AutoCCZ magic-state factories (Gidney-Fowler)
                via openfermion.resource_estimates.surface_code_compilation
 
-pip install "openfermion[resources]" pyscf
+pip install openfermion pyscf   (jax is NOT required, see below)
 """
 from __future__ import annotations
 
 import json
 from typing import Optional
 
-from openfermion.resource_estimates import df
+import numpy as np
+
+# openfermion.resource_estimates hides df.factorize / df.compute_lambda behind a
+# package-level "is jax installed?" guard, although the DF code itself is pure
+# numpy. jaxlib has no wheels for Python 3.8 on macOS, so import the submodules
+# directly and compute lambda locally (_df_lambda) instead of via
+# df.compute_lambda, whose pyscf_to_cas helper sits behind the same guard.
+from openfermion.resource_estimates.df import compute_cost_df as _df_cost_module
+from openfermion.resource_estimates.df.factorize_df import factorize as _df_factorize
 from openfermion.resource_estimates.surface_code_compilation.physical_costing import (
     cost_estimator,
 )
 
+# openfermion's QROM cost QR(L, M) minimizes L/2^k + M(2^k - 1) over integer
+# k, seeded from k* = 0.5*log2(L/M), but calls sys.exit() when k* < 0 (table
+# shorter than its output width, true for small H chains). The minimum over
+# k >= 0 is then simply k = 0 (plain QROM, cost L). Patch only that branch;
+# when L >= M openfermion's own code runs unchanged.
+_of_QR = _df_cost_module.QR
+
+
+def _QR_allow_small(L: int, M1: int) -> tuple[int, int]:
+    if L < M1:
+        return 0, int(L)
+    return _of_QR(L, M1)
+
+
+_df_cost_module.QR = _QR_allow_small
+
 from compute_molecule import MoleculeResult, compute_molecule
 
 D_E = 0.0016  # Ha, target phase-estimation precision (chemical accuracy)
+
+
+def _df_lambda(h1: np.ndarray, eri: np.ndarray, df_factors: np.ndarray) -> float:
+    """
+    lambda for the DF Hamiltonian (von Burg et al.), same formula as
+    openfermion.resource_estimates.df.compute_lambda. With all orbitals active,
+    its pyscf_to_cas(mf) returns exactly h1 = C^T h_core C and the full MO ERIs.
+    """
+    T = h1 - 0.5 * np.einsum("illj->ij", eri) + np.einsum("llij->ij", eri)
+    lambda_T = np.sum(np.abs(np.linalg.eigvalsh(T)))
+    lambda_F = sum(
+        0.25 * np.sum(np.abs(np.linalg.eigvalsh(df_factors[:, :, k]))) ** 2
+        for k in range(df_factors.shape[2])
+    )
+    return float(lambda_T + lambda_F)
 
 
 def qpe_cost(
@@ -61,12 +100,21 @@ def qpe_cost(
         raise ValueError(f"RHF did not converge for '{result.label}'; cannot cost QPE.")
 
     # --- logical (Toffoli) cost: double factorization ---------------------
-    _, LR, L, Lxi = df.factorize(result.eri_mo, thresh=thresh)
-    lam = df.compute_lambda(result.mf, LR)
+    _, LR, L, Lxi = _df_factorize(result.eri_mo, thresh=thresh)
+    mo = result.mf.mo_coeff
+    h1_mo = mo.T @ result.mf.get_hcore() @ mo
+    lam = _df_lambda(h1_mo, result.eri_mo, LR)
     n_spin_orb = 2 * result.n_orb
     # First call estimates the walk-step count; second call refines with it.
-    step, _, _ = df.compute_cost(n_spin_orb, lam, dE, L, Lxi, chi=chi, beta=beta, stps=20000)
-    step, toff, qubits = df.compute_cost(n_spin_orb, lam, dE, L, Lxi, chi=chi, beta=beta, stps=step)
+    # openfermion's QROM costing calls sys.exit() (not raise) when the DF rank
+    # L is too small for its model, e.g. H2/STO-3G; turn that into a normal error.
+    try:
+        step, _, _ = _df_cost_module.compute_cost(n_spin_orb, lam, dE, L, Lxi, chi=chi, beta=beta, stps=20000)
+        step, toff, qubits = _df_cost_module.compute_cost(n_spin_orb, lam, dE, L, Lxi, chi=chi, beta=beta, stps=step)
+    except SystemExit as exc:
+        raise ValueError(
+            f"openfermion DF costing rejected '{result.label}' (L={L}): {exc}"
+        ) from None
 
     # --- physical cost (openfermion bakes in a 1 us code cycle) -----------
     best, _ = cost_estimator(qubits, toff, physical_error_rate=error_rate)
