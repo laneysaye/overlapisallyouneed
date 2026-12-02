@@ -131,14 +131,14 @@ Outputs: `n2_overlap.csv`, `n2_overlap.png`, `n2_overlap_log.png`
 
 ### `plot_hydrogen_chain_overlap.py` — γ² vs. H-chain length
 
-Scans linear hydrogen chains H₂, H₄, … H₁₂ (up to `--max-atoms`) at two interatomic
-spacings and fits a log-linear decay to γ².
+Scans linear hydrogen chains H₂, H₄, … H₁₂ (up to `--max-atoms`) at a default
+interatomic spacing of 0.74 Å and fits a log-linear decay to γ².
 
 ```bash
 python plot_hydrogen_chain_overlap.py --output-dir data/
 # Options:
 #   --max-atoms INT           largest chain (must be even, default 12)
-#   --spacings FLOAT [FLOAT]  bond spacings in Å (default 0.74 1.5)
+#   --spacings FLOAT [FLOAT]  bond spacings in Å (default 0.74)
 #   --memory-limit-gb FLOAT   skip FCI above this threshold (default 4.0)
 #   --fit-min-atoms INT       smallest n included in log-linear fit (default 6)
 ```

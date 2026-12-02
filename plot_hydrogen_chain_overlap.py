@@ -132,7 +132,7 @@ def plot_chains(rows, fits, output_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-atoms", type=int, default=12)
-    parser.add_argument("--spacings", type=float, nargs="+", default=[0.74, 1.5])
+    parser.add_argument("--spacings", type=float, nargs="+", default=[0.74])
     parser.add_argument("--memory-limit-gb", type=float, default=4.0)
     parser.add_argument("--fit-min-atoms", type=int, default=6)
     parser.add_argument("--output-dir", type=Path, default=Path("."))
