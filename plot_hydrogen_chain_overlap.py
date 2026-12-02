@@ -2,8 +2,7 @@
 
 Run: .venv/bin/python plot_hydrogen_chain_overlap.py
 Defaults: H2, H4, ..., H12; STO-3G; neighbor spacings 0.74 and 1.5 Angstrom.
-Writes hydrogen_chain_overlap.csv, one combined PNG (linear + log panels),
-and hydrogen_chain_fit.csv.
+Writes hydrogen_chain_overlap.csv, two PNGs, and hydrogen_chain_fit.csv.
 Use --max-atoms 14 to extend the scan; FCI cost grows rapidly with atom count.
 """
 
@@ -92,47 +91,42 @@ def fit_decay(rows, min_atoms=6):
 
 
 def plot_chains(rows, fits, output_dir):
-    """One combined figure: linear (left) and logarithmic (right) overlap axes."""
+    import matplotlib
+    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MaxNLocator
 
-    from plot_style import apply_report_style
-    apply_report_style()
-
-    fig, (ax_lin, ax_log) = plt.subplots(1, 2, figsize=(10, 4),
-                                         layout="constrained")
-    # Distinct color + marker per spacing so series survive grayscale printing.
-    series_styles = [("o", "#1f77b4"), ("s", "#d62728"), ("^", "#2ca02c"),
-                     ("D", "#9467bd")]
-    for index, spacing in enumerate(sorted({r["spacing_angstrom"] for r in rows})):
-        marker, color = series_styles[index % len(series_styles)]
-        points = [r for r in rows if r["spacing_angstrom"] == spacing]
-        x = [r["n_atoms"] for r in points]
-        y = [r["gamma_sq"] if r["status"] == "ok" and r["gamma_sq"] > 0
-             else np.nan for r in points]
-        label = f"Spacing {spacing:g} Å"
-        for ax, log_scale in [(ax_lin, False), (ax_log, True)]:
-            line, = ax.plot(x, y, marker=marker, linestyle="-", color=color,
-                            label=label)
+    for log_scale, filename in [(False, "hydrogen_chain_overlap.png"),
+                                (True, "hydrogen_chain_overlap_log.png")]:
+        fig, ax = plt.subplots(figsize=(8, 5), layout="constrained")
+        for spacing in sorted({r["spacing_angstrom"] for r in rows}):
+            points = [r for r in rows if r["spacing_angstrom"] == spacing]
+            x = [r["n_atoms"] for r in points]
+            y = [r["gamma_sq"] if r["status"] == "ok"
+                 and (not log_scale or r["gamma_sq"] > 0) else np.nan for r in points]
+            line, = ax.plot(x, y, "o-", label=f"Spacing {spacing:g} Å")
             # Fit only on the log plot, within the observed fitting interval.
             if log_scale:
                 for fit in fits:
                     if fit["spacing_angstrom"] == spacing:
                         xx = np.linspace(fit["min_atoms"], fit["max_atoms"], 100)
                         ax.plot(xx, np.exp(fit["intercept"] + fit["slope"] * xx),
-                                "--", color=color, alpha=0.8,
-                                label="Exponential fit")
-    ax_lin.set_ylim(0, 1.02)
-    ax_lin.set(xlabel="Number of hydrogen atoms, n",
-               ylabel=r"$\gamma^2 = |\langle \mathrm{RHF}|\mathrm{FCI}\rangle|^2$")
-    ax_log.set_yscale("log")
-    ax_log.set(xlabel="Number of hydrogen atoms, n")
-    for ax in (ax_lin, ax_log):
+                                "--", color=line.get_color(), alpha=0.8,
+                                label=f"Fit slope {fit['slope']:.3f} ± "
+                                      f"{fit['slope_stderr']:.3f} (1 SE)")
+        if log_scale:
+            ax.set_yscale("log")
+        else:
+            ax.set_ylim(0, 1.02)
+        ax.set(xlabel="Number of hydrogen atoms, n",
+               ylabel=r"$\gamma^2 = |\langle \mathrm{RHF}|\mathrm{FCI}\rangle|^2$",
+               title="Linear hydrogen chains (STO-3G)"
+                     + (" — logarithmic overlap axis" if log_scale else ""))
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-        ax.grid(which="major", alpha=0.25)
-        ax.legend(loc="best")
-    fig.savefig(output_dir / "hydrogen_chain_overlap.png")
-    plt.close(fig)
+        ax.grid(which="both", alpha=0.25)
+        ax.legend(fontsize=9)
+        fig.savefig(output_dir / filename, dpi=200)
+        plt.close(fig)
 
 
 def main():
