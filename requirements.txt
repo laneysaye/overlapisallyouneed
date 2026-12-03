@@ -1,0 +1,7 @@
+pyscf>=2.5
+numpy
+scipy
+matplotlib
+pytest
+# openfermion is only required for QPE_cost.py and plot_hydrogen_chain_qpe_cost.py
+openfermion

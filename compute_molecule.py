@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 import numpy as np
 from pyscf import ao2mo, cc, fci as fcimod, gto, lib, scf
+from pyscf.fci import cistring
 from pyscf.soscf import newton_ah
 
 
@@ -228,6 +229,40 @@ def prepare_hartree_fock(
         mol=mol,
         mf=mf,
     )
+
+
+def calculate_overlap(hf) -> tuple[float, float, float]:
+    """Return (FCI energy, squared HF–FCI overlap, S²) for a closed-shell RHF result.
+
+    Locates the HF determinant by its occupied-orbital bitstring (via cistring.str2addr)
+    rather than assuming index [0, 0], which is incorrect when the occupied-MO string
+    is not the lexicographically first CI string.
+    """
+    if not hf.rhf_converged or not hf.rhf_stable:
+        raise RuntimeError("RHF did not converge to an internally stable solution")
+    mol, mf = hf.mol, hf.mf
+    solver = fcimod.FCI(mol, mf.mo_coeff)
+    fcimod.addons.fix_spin_(solver, ss=0)
+    solver.conv_tol = 1e-10
+    solver.max_cycle = 200
+    energy, vector = solver.kernel()
+    if not solver.converged:
+        raise RuntimeError("FCI did not converge")
+    n_orb = mf.mo_coeff.shape[1]
+    s2, _ = solver.spin_square(vector, n_orb, mol.nelec)
+    if abs(s2) > 0.1:
+        raise RuntimeError(f"FCI state failed singlet check: <S^2>={s2:.6g}")
+    if not np.isclose(np.linalg.norm(vector), 1, atol=1e-6, rtol=0):
+        raise RuntimeError("FCI vector is not normalized")
+
+    occupied = np.flatnonzero(mf.mo_occ > 0)
+    if not np.allclose(mf.mo_occ[occupied], 2):
+        raise ValueError("This overlap calculation requires closed-shell RHF")
+    bits = sum(1 << int(i) for i in occupied)
+    ia = cistring.str2addr(n_orb, mol.nelec[0], bits)
+    ib = cistring.str2addr(n_orb, mol.nelec[1], bits)
+    gamma_sq = float(abs(vector[ia, ib]) ** 2)
+    return float(energy), gamma_sq, float(s2)
 
 
 # ---------------------------------------------------------------------------

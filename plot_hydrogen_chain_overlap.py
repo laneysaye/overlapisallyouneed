@@ -13,8 +13,7 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import linregress
 
-from compute_molecule import _estimate_fci_memory, prepare_hartree_fock
-from plot_n2_overlap import calculate_overlap
+from compute_molecule import _estimate_fci_memory, calculate_overlap, prepare_hartree_fock
 
 
 def scan_chains(atom_counts, spacings, csv_path, memory_limit_gb=4.0):

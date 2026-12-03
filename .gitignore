@@ -19,9 +19,10 @@ env/
 # macOS
 .DS_Store
 
-# Generated outputs (CSVs and PNGs produced by plotting scripts)
-*.csv
-*.png
+# Generated outputs at root level (CSVs and PNGs produced by plotting scripts)
+# Use /*.csv instead of *.csv so files in data/ are not excluded
+/*.csv
+/*.png
 
 # Local-only helper scripts (not part of the reproducible pipeline)
 regenerate_figures.py
