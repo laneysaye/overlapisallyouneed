@@ -76,12 +76,12 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
     ax_top.text(
         0.99, CHEM_ACCURACY_MHA * 1.3, "CCSD(T) fails  ↑",
         transform=ax_top.get_yaxis_transform(), ha="right", va="bottom",
-        fontsize=8, color="firebrick",
+        fontsize=10, color="firebrick",
     )
     ax_top.text(
         0.99, CHEM_ACCURACY_MHA * 0.75, "↓  CCSD(T) reliable",
         transform=ax_top.get_yaxis_transform(), ha="right", va="top",
-        fontsize=8, color="steelblue",
+        fontsize=10, color="steelblue",
     )
     ax_top.set_ylabel("CCSD(T) error (mHa)", fontsize=13)
     ax_top.tick_params(labelsize=11)
@@ -155,7 +155,7 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
             0.5 * (min(win) + max(win)),
             0.25,
             "QPE advantage\nwindow",
-            transform=trans, ha="center", va="top", fontsize=8, color="goldenrod",
+            transform=trans, ha="center", va="top", fontsize=10, color="goldenrod",
         )
     else:
         fig.text(

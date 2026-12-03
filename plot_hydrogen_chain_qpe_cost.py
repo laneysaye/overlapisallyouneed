@@ -229,7 +229,7 @@ def plot_fits(rows, spacing, output_path, log_scale):
         ax.plot(nc, tc, "k*", ms=14, zorder=5, label="_nolegend_")
         ax.axvline(nc, color="k", ls=":", lw=1, alpha=0.6)
         ax.annotate(f"n ≈ {nc:.1f}\n{tc / 3600:.3g} h", (nc, tc), xytext=(8, -30),
-                    textcoords="offset points", fontsize=8)
+                    textcoords="offset points", fontsize=10)
 
     if log_scale:
         ax.set_yscale("log")
