@@ -161,7 +161,7 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
         fig.text(
             0.99, 0.01,
             f"No QPE advantage window found (affordability ceiling: {afford_hours:.0f} h)",
-            ha="right", va="bottom", fontsize=7, alpha=0.6,
+            ha="right", va="bottom", fontsize=8, alpha=0.6,
         )
 
     ax_top.set_xlim(bond_lo, bond_hi)

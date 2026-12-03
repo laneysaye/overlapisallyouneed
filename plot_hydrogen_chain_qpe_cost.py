@@ -113,7 +113,7 @@ def plot_costs(rows, spacing, output_path):
     ax.text(0.99, 0.02,
             "QPE: double-factorized qubitization, ΔE = 1.6 mHa,\n"
             "surface code (1 µs cycle, p = 1e-3)",
-            transform=ax.transAxes, fontsize=7, alpha=0.7, ha="right", va="bottom")
+            transform=ax.transAxes, fontsize=8, alpha=0.7, ha="right", va="bottom")
     fig.savefig(output_path, dpi=200)
     plt.close(fig)
 
@@ -249,7 +249,7 @@ def plot_fits(rows, spacing, output_path, log_scale):
     ax.text(0.99, 0.02,
             "Fits are least squares on log(value); curves beyond the last\n"
             "data point are extrapolations.",
-            transform=ax.transAxes, fontsize=7, alpha=0.7, ha="right", va="bottom")
+            transform=ax.transAxes, fontsize=8, alpha=0.7, ha="right", va="bottom")
 
     l_g, = ax_g.plot(fit["n_g"], fit["g"], "o", color=l_e.get_color(),
                      label=r"$\gamma^2$ = |⟨HF|FCI⟩|² (measured)")
