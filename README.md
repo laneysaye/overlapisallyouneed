@@ -28,25 +28,21 @@ overlapisallyouneed/
 ├── QPE_cost.py                          QPE resource estimate (Toffolis, qubits, runtime)
 │
 ├── data/                                Generated outputs (CSVs + PNGs)
-│   ├── n2_overlap.csv / .png / _log.png
-│   ├── n2_plot3.csv                     N₂ cost comparison data
-│   ├── n2_cost_comparison.png           CCSD(T) error and QPE cost figure
-│   ├── hydrogen_chain_overlap.csv / .png / _log.png
-│   ├── hydrogen_chain_fit.csv           Log-linear fit slopes per spacing
-│   ├── hydrogen_chain_qpe_cost.csv      Per-chain QPE + FCI cost numbers
-│   └── hydrogen_chain_qpe_cost.png / _fit.png / _fit_log.png
-│
-└── scratch/                             Early exploration scripts (local-only, not tracked)
-    ├── h2.py                            Minimal RHF example for H₂
-    └── test_script.py                   N₂ CCSD / CCSD(T) / CCSDT scratch run
+    ├── n2_overlap.csv / .png / _log.png
+    ├── n2_plot3.csv                     N₂ cost comparison data
+    ├── n2_cost_comparison.png           CCSD(T) error and QPE cost figure
+    ├── hydrogen_chain_overlap.csv / .png / _log.png
+    ├── hydrogen_chain_fit.csv           Log-linear fit slopes per spacing
+    ├── hydrogen_chain_qpe_cost.csv      Per-chain QPE + FCI cost numbers
+    └── hydrogen_chain_qpe_cost.png / _fit.png / _fit_log.png
 ```
 
 ---
 
 ## Core library — `compute_molecule.py`
 
-Runs the full RHF → FCI → CCSD(T) pipeline for any molecule and returns a
-`MoleculeResult` dataclass containing every quantity the analyses need.
+Runs the full RHF → FCI → CCSD(T) pipeline for any molecule and returns a 
+`MoleculeResult` dataclass containing every quantity the analyses use.
 
 ### What it computes
 
