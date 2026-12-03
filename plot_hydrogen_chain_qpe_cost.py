@@ -93,10 +93,10 @@ def plot_costs(rows, spacing, output_path):
 
     x = [r["n_atoms"] for r in rows]
     fig, ax = plt.subplots(figsize=(8, 5), layout="constrained")
-    ax.plot(x, series("fci_seconds"), "o-", label="FCI (measured, this machine)")
-    ax.plot(x, series("seconds_per_QPE"), "s-",
+    ax.plot(x, series("fci_seconds"), "o-", markersize=3, label="FCI (measured, this machine)")
+    ax.plot(x, series("seconds_per_QPE"), "s-", markersize=3,
             label="QPE, single run (projected)")
-    ax.plot(x, series("seconds_expected"), "s--", alpha=0.8,
+    ax.plot(x, series("seconds_expected"), "s--", markersize=3, alpha=0.8,
             label=r"QPE, expected $= t_\mathrm{run}/\gamma^2$ (projected)")
     ax.set_yscale("log")
     ax.set(xlabel="Number of hydrogen atoms, n",
@@ -105,7 +105,11 @@ def plot_costs(rows, spacing, output_path):
                  "FCI vs. QPE runtime")
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     ax.grid(which="both", alpha=0.25)
-    ax.legend(fontsize=9)
+    ax.xaxis.label.set_size(13)
+    ax.yaxis.label.set_size(13)
+    ax.title.set_size(13)
+    ax.tick_params(labelsize=11)
+    ax.legend(fontsize=10)
     ax.text(0.99, 0.02,
             "QPE: double-factorized qubitization, ΔE = 1.6 mHa,\n"
             "surface code (1 µs cycle, p = 1e-3)",
@@ -242,7 +246,10 @@ def plot_fits(rows, spacing, output_path, log_scale):
     ax.set(ylabel="Wall-clock time (s)",
            title=f"Linear hydrogen chains (STO-3G, spacing {spacing:g} Å): "
                  f"fitted scaling{' (log scale)' if log_scale else ''}")
-    ax.legend(fontsize=8, loc="upper left")
+    ax.yaxis.label.set_size(13)
+    ax.title.set_size(13)
+    ax.tick_params(labelsize=11)
+    ax.legend(fontsize=10, loc="upper left")
     ax.text(0.99, 0.02,
             "Fits are least squares on log(value); curves beyond the last\n"
             "data point are extrapolations.",
@@ -257,7 +264,10 @@ def plot_fits(rows, spacing, output_path, log_scale):
     ax_g.set(xlabel="Number of hydrogen atoms, n", ylabel=r"$\gamma^2$",
              xlim=(0, n[-1]), ylim=(0, 1.05))
     ax_g.grid(alpha=0.25)
-    ax_g.legend(fontsize=8, loc="lower left")
+    ax_g.xaxis.label.set_size(13)
+    ax_g.yaxis.label.set_size(13)
+    ax_g.tick_params(labelsize=11)
+    ax_g.legend(fontsize=10, loc="lower left")
     fig.savefig(output_path, dpi=200)
     plt.close(fig)
     return fit

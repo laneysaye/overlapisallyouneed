@@ -19,9 +19,6 @@ import argparse
 import csv
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 
 CHEM_ACCURACY_MHA = 1.6
@@ -56,6 +53,10 @@ def _xy(rows: list[dict], key: str, ok=None):
 
 
 def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     afford_s = afford_hours * 3600
 
     fig, (ax_top, ax_bot) = plt.subplots(
@@ -66,8 +67,9 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
     # ------------------------------------------------------------------ top --
     x_e, y_e = _xy(rows, "ccsd_t_error_mHa",
                    ok=lambda r: r.get("ccsd_t_error_mHa") is not None)
-    ax_top.semilogy(x_e, y_e, "o-", color="#2459a6", markersize=3,
-                    label="CCSD(T) error vs. FCI")
+    ax_top.plot(x_e, y_e, "o-", color="#2459a6", markersize=3,
+                label="CCSD(T) error vs. FCI")
+    ax_top.set_yscale("log")
     ax_top.axhline(CHEM_ACCURACY_MHA, color="firebrick", linestyle="--",
                    linewidth=1.2,
                    label=rf"Chemical accuracy ($\varepsilon$ = {CHEM_ACCURACY_MHA} mHa)")
@@ -81,8 +83,9 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
         transform=ax_top.get_yaxis_transform(), ha="right", va="top",
         fontsize=8, color="steelblue",
     )
-    ax_top.set_ylabel("CCSD(T) error (mHa)")
-    ax_top.grid(which="major", alpha=0.25)
+    ax_top.set_ylabel("CCSD(T) error (mHa)", fontsize=13)
+    ax_top.tick_params(labelsize=11)
+    ax_top.grid(which="both", alpha=0.25)
 
     # Shade contiguous spans where CCSD(T) failed to converge
     failed_x = sorted(
@@ -102,13 +105,14 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
                            zorder=0, label="_nolegend_" if label_added else "CCSD(T) failed to converge")
             label_added = True
 
-    ax_top.legend(fontsize=8, loc="upper left")
+    ax_top.legend(fontsize=10, loc="upper left")
 
     # --------------------------------------------------------------- bottom --
     x_q, y_q = _xy(rows, "seconds_expected",
                    ok=lambda r: r.get("seconds_expected") is not None)
-    ax_bot.semilogy(x_q, y_q, "o-", color="#d62728", markersize=3,
-                    label=r"Expected QPE time ($= t_\mathrm{run}/\gamma^2$)")
+    ax_bot.plot(x_q, y_q, "o-", color="#d62728", markersize=3,
+                label=r"Expected QPE time ($= t_\mathrm{run}/\gamma^2$)")
+    ax_bot.set_yscale("log")
 
     # Equilibrium single-run baseline (γ²≈1 ⟹ seconds_expected ≈ seconds_per_QPE)
     eq_candidates = [
@@ -121,10 +125,11 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
         ax_bot.axhline(baseline, color="gray", linestyle=":", linewidth=1.2,
                        label=f"Single-run QPE at γ²≈1 ({baseline:.0f} s)")
 
-    ax_bot.set_ylabel("Expected QPE wall time (s)")
-    ax_bot.set_xlabel("N₂ bond length (Å)")
-    ax_bot.legend(fontsize=8, loc="upper left")
-    ax_bot.grid(which="major", alpha=0.25)
+    ax_bot.set_ylabel("Expected QPE wall time (s)", fontsize=13)
+    ax_bot.set_xlabel("N₂ bond length (Å)", fontsize=13)
+    ax_bot.tick_params(labelsize=11)
+    ax_bot.legend(fontsize=10, loc="upper left")
+    ax_bot.grid(which="both", alpha=0.25)
 
     # -------------------------------------------------- shared decorations --
     for ax in (ax_top, ax_bot):

@@ -59,7 +59,7 @@ def plot_overlap(rows, image_path, log_scale=False):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, ax = plt.subplots(figsize=(7, 4.5), layout="constrained")
+    fig, ax = plt.subplots(figsize=(8, 5), layout="constrained")
     overlap = np.array([r["gamma_sq"] for r in rows], dtype=float)
     if log_scale:
         # Zero cannot be represented on a log axis; leave gaps, not a fake floor.
@@ -81,7 +81,11 @@ def plot_overlap(rows, image_path, log_scale=False):
     if not log_scale:
         ax.set_ylim(0, 1.02)
     ax.grid(alpha=0.25, which="both")
-    ax.legend()
+    ax.xaxis.label.set_size(13)
+    ax.yaxis.label.set_size(13)
+    ax.title.set_size(13)
+    ax.tick_params(labelsize=11)
+    ax.legend(fontsize=10)
     fig.savefig(image_path, dpi=200)
     plt.close(fig)
 

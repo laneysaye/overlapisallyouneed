@@ -103,7 +103,7 @@ def plot_chains(rows, fits, output_dir):
             x = [r["n_atoms"] for r in points]
             y = [r["gamma_sq"] if r["status"] == "ok"
                  and (not log_scale or r["gamma_sq"] > 0) else np.nan for r in points]
-            line, = ax.plot(x, y, "o-", label=f"Spacing {spacing:g} Å")
+            line, = ax.plot(x, y, "o-", markersize=3, label=f"Spacing {spacing:g} Å")
             # Fit only on the log plot, within the observed fitting interval.
             if log_scale:
                 for fit in fits:
@@ -123,7 +123,11 @@ def plot_chains(rows, fits, output_dir):
                      + (" — logarithmic overlap axis" if log_scale else ""))
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.grid(which="both", alpha=0.25)
-        ax.legend(fontsize=9)
+        ax.xaxis.label.set_size(13)
+        ax.yaxis.label.set_size(13)
+        ax.title.set_size(13)
+        ax.tick_params(labelsize=11)
+        ax.legend(fontsize=10)
         fig.savefig(output_dir / filename, dpi=200)
         plt.close(fig)
 
