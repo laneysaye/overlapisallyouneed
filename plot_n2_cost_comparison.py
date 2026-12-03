@@ -153,7 +153,7 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
         trans = blended_transform_factory(ax_bot.transData, ax_bot.transAxes)
         ax_bot.text(
             0.5 * (min(win) + max(win)),
-            0.92,
+            0.25,
             "QPE advantage\nwindow",
             transform=trans, ha="center", va="top", fontsize=8, color="goldenrod",
         )
