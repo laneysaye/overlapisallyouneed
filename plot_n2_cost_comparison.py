@@ -82,8 +82,27 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
         fontsize=8, color="steelblue",
     )
     ax_top.set_ylabel("CCSD(T) error (mHa)")
-    ax_top.legend(fontsize=8, loc="upper left")
     ax_top.grid(which="major", alpha=0.25)
+
+    # Shade contiguous spans where CCSD(T) failed to converge
+    failed_x = sorted(
+        r["bond_length_angstrom"] for r in rows if r.get("status") == "ccsd_t_failed"
+    )
+    if failed_x:
+        step = (rows[-1]["bond_length_angstrom"] - rows[0]["bond_length_angstrom"]) / (len(rows) - 1)
+        spans, span_start = [], failed_x[0]
+        for prev, cur in zip(failed_x, failed_x[1:]):
+            if cur - prev > step * 1.5:
+                spans.append((span_start, prev))
+                span_start = cur
+        spans.append((span_start, failed_x[-1]))
+        label_added = False
+        for lo, hi in spans:
+            ax_top.axvspan(lo - step / 2, hi + step / 2, alpha=0.15, color="salmon",
+                           zorder=0, label="_nolegend_" if label_added else "CCSD(T) failed to converge")
+            label_added = True
+
+    ax_top.legend(fontsize=8, loc="upper left")
 
     # --------------------------------------------------------------- bottom --
     x_q, y_q = _xy(rows, "seconds_expected",
