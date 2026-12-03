@@ -219,18 +219,14 @@ def plot_fits(rows, spacing, output_path, log_scale):
     l_q, = ax.plot(fit["n_q"], fit["t_q"], "s", label="QPE, single run (projected)")
     l_e, = ax.plot(fit["n_e"], fit["t_e"], "D", ms=5,
                    label=r"QPE, expected $= t_\mathrm{run}/\gamma^2$ (projected)")
-    ax.plot(n, fit["fci"](n), "-", color=l_f.get_color(),
-            label=rf"FCI fit: ${fit['A']:.2g}\,e^{{{fit['b']:.3f}\,n}}$ s")
-    ax.plot(n, fit["qpe"](n), "-", color=l_q.get_color(),
-            label=rf"QPE fit: ${fit['c']:.3g}\,n^{{{fit['k']:.2f}}}$ s")
-    ax.plot(n, fit["qpe_exp"](n), "--", color=l_e.get_color(),
-            label=r"QPE expected: QPE fit $/\,\gamma^2$ fit")
+    ax.plot(n, fit["fci"](n), "-", color=l_f.get_color(), label="_nolegend_")
+    ax.plot(n, fit["qpe"](n), "-", color=l_q.get_color(), label="_nolegend_")
+    ax.plot(n, fit["qpe_exp"](n), "--", color=l_e.get_color(), label="_nolegend_")
 
     # Mark only the fair comparison: FCI vs. expected QPE time (t_run / gamma^2).
     nc, tc = fit["n_cross_exp"], fit["t_cross_exp"]
     if nc:
-        ax.plot(nc, tc, "k*", ms=14, zorder=5,
-                label=f"Crossover (expected): n ≈ {nc:.1f}, t ≈ {tc / 3600:.3g} h")
+        ax.plot(nc, tc, "k*", ms=14, zorder=5, label="_nolegend_")
         ax.axvline(nc, color="k", ls=":", lw=1, alpha=0.6)
         ax.annotate(f"n ≈ {nc:.1f}\n{tc / 3600:.3g} h", (nc, tc), xytext=(8, -30),
                     textcoords="offset points", fontsize=8)
