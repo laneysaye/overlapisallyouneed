@@ -18,14 +18,19 @@ overlapisallyouneed/
 ├── compute_molecule.py              Core library used by all analyses
 ├── test_compute_molecule.py         pytest test suite (20 tests)
 ├── conftest.py                      Registers the pytest `slow` marker
+├── requirements.txt                 Pinned dependency list
 │
 ├── plot_n2_overlap.py                   Plot 1 — γ² vs. N₂ bond length
 ├── plot_hydrogen_chain_overlap.py       Plot 2 — γ² vs. H-chain atom count
-├── plot_hydrogen_chain_qpe_cost.py      Plot 3 — FCI vs. projected QPE runtime for H chains
+├── scan_n2_plot3.py                     Data generation for Plot 3 (N₂ cost comparison)
+├── plot_n2_cost_comparison.py           Plot 3 — CCSD(T) error vs. QPE cost for N₂
+├── plot_hydrogen_chain_qpe_cost.py      Plot 4 — FCI vs. projected QPE runtime for H chains
 ├── QPE_cost.py                          QPE resource estimate (Toffolis, qubits, runtime)
 │
 ├── data/                                Generated outputs (CSVs + PNGs)
 │   ├── n2_overlap.csv / .png / _log.png
+│   ├── n2_plot3.csv                     N₂ cost comparison data
+│   ├── n2_cost_comparison.png           CCSD(T) error and QPE cost figure
 │   ├── hydrogen_chain_overlap.csv / .png / _log.png
 │   ├── hydrogen_chain_fit.csv           Log-linear fit slopes per spacing
 │   ├── hydrogen_chain_qpe_cost.csv      Per-chain QPE + FCI cost numbers
@@ -237,13 +242,17 @@ principle, memory-skip behaviour, dm0 seeding, and stability flag presence.
 
 ## Dependencies
 
+```bash
+pip install -r requirements.txt
+```
+
 - PySCF >= 2.5
 - NumPy
 - SciPy
 - Matplotlib
 - pytest
 - OpenFermion (only for `QPE_cost.py` / `plot_hydrogen_chain_qpe_cost.py`):
-  `pip install openfermion`. JAX is *not* needed — `QPE_cost.py` imports the
-  pure-numpy DF modules directly. On Python 3.8 the newest available OpenFermion is
-  1.6.1, whose logical-qubit count is a few qubits lower than 1.8+ (an ancilla
-  bookkeeping bug fixed upstream); Toffoli counts and runtimes are identical.
+  JAX is *not* needed — `QPE_cost.py` imports the pure-numpy DF modules directly.
+  On Python 3.8 the newest available OpenFermion is 1.6.1, whose logical-qubit count
+  is a few qubits lower than 1.8+ (an ancilla bookkeeping bug fixed upstream);
+  Toffoli counts and runtimes are identical.
