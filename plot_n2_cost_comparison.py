@@ -149,11 +149,13 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
     if win:
         for ax in (ax_top, ax_bot):
             ax.axvspan(min(win), max(win), alpha=0.12, color="gold", zorder=0)
+        from matplotlib.transforms import blended_transform_factory
+        trans = blended_transform_factory(ax_bot.transData, ax_bot.transAxes)
         ax_bot.text(
             0.5 * (min(win) + max(win)),
-            ax_bot.get_ylim()[0] * 3,
+            0.92,
             "QPE advantage\nwindow",
-            ha="center", va="bottom", fontsize=8, color="goldenrod",
+            transform=trans, ha="center", va="top", fontsize=8, color="goldenrod",
         )
     else:
         fig.text(
