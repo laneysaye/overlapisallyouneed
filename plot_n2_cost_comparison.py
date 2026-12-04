@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+from itertools import groupby
 from pathlib import Path
 
 import numpy as np
 
 CHEM_ACCURACY_MHA = 1.6
 EQUILIBRIUM_ANGSTROM = 1.098
+DEFAULT_AFFORD_HOURS = 10.0
 
 
 def load_rows(csv_path: Path) -> list[dict]:
@@ -52,7 +54,7 @@ def _xy(rows: list[dict], key: str, ok=None):
     return np.asarray(x, dtype=float), np.asarray(y, dtype=float)
 
 
-def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None:
+def plot(rows: list[dict], output_path: Path, afford_hours: float = DEFAULT_AFFORD_HOURS) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -113,6 +115,8 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
     ax_bot.plot(x_q, y_q, "o-", color="#d62728", markersize=3,
                 label=r"Expected QPE time ($= t_\mathrm{run}/\gamma^2$)")
     ax_bot.set_yscale("log")
+    ax_bot.axhline(afford_s, color="darkgoldenrod", linestyle="--",
+                   linewidth=1.2, label=f"QPE runtime cutoff ({afford_hours:g} h)")
 
     # Equilibrium single-run baseline (γ²≈1 ⟹ seconds_expected ≈ seconds_per_QPE)
     eq_candidates = [
@@ -139,20 +143,26 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
     # QPE advantage window: CCSD(T) has failed AND QPE still affordable
     bond_lo = rows[0]["bond_length_angstrom"]
     bond_hi = rows[-1]["bond_length_angstrom"]
-    win = [
-        r["bond_length_angstrom"] for r in rows
-        if r.get("ccsd_t_error_mHa") is not None
-        and r.get("seconds_expected") is not None
-        and r["ccsd_t_error_mHa"] > CHEM_ACCURACY_MHA
-        and r["seconds_expected"] < afford_s
-    ]
-    if win:
-        for ax in (ax_top, ax_bot):
-            ax.axvspan(min(win), max(win), alpha=0.12, color="gold", zorder=0)
+    def qualifies(row):
+        error = row.get("ccsd_t_error_mHa")
+        seconds = row.get("seconds_expected")
+        return (error is not None and error > CHEM_ACCURACY_MHA
+                and seconds is not None and seconds < afford_s)
+
+    windows = []
+    for eligible, group in groupby(rows, key=qualifies):
+        if eligible:
+            points = [row["bond_length_angstrom"] for row in group]
+            windows.append((points[0], points[-1]))
+    if windows:
+        for lo, hi in windows:
+            for ax in (ax_top, ax_bot):
+                ax.axvspan(lo, hi, alpha=0.12, color="gold", zorder=0)
+        lo, hi = max(windows, key=lambda bounds: bounds[1] - bounds[0])
         from matplotlib.transforms import blended_transform_factory
         trans = blended_transform_factory(ax_bot.transData, ax_bot.transAxes)
         ax_bot.text(
-            0.5 * (min(win) + max(win)),
+            0.5 * (lo + hi),
             0.25,
             "QPE advantage\nwindow",
             transform=trans, ha="center", va="top", fontsize=10, color="goldenrod",
@@ -168,9 +178,10 @@ def plot(rows: list[dict], output_path: Path, afford_hours: float = 1.0) -> None
     fig.savefig(output_path, dpi=200)
     plt.close(fig)
     print(f"Saved {output_path}")
-    if win:
-        print(f"QPE advantage window: {min(win):.3f}–{max(win):.3f} Å "
-              f"(CCSD(T) error > {CHEM_ACCURACY_MHA} mHa, QPE < {afford_hours:.0f} h)")
+    if windows:
+        for lo, hi in windows:
+            print(f"QPE advantage window: {lo:.3f}–{hi:.3f} Å "
+                  f"(CCSD(T) error > {CHEM_ACCURACY_MHA} mHa, QPE < {afford_hours:g} h)")
     else:
         print("No QPE advantage window found within the scan range.")
 
@@ -182,8 +193,8 @@ def main() -> None:
     parser.add_argument("--csv", type=Path, default=Path("data/n2_plot3.csv"))
     parser.add_argument("--output-dir", type=Path, default=None,
                         help="Output directory (default: same as CSV)")
-    parser.add_argument("--afford-hours", type=float, default=1.0,
-                        help="Affordability ceiling for QPE (hours, default 1)")
+    parser.add_argument("--afford-hours", type=float, default=DEFAULT_AFFORD_HOURS,
+                        help="Affordability ceiling for QPE (hours, default %(default)g)")
     args = parser.parse_args()
     rows = load_rows(args.csv)
     out_dir = args.output_dir or args.csv.parent
